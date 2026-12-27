@@ -1,0 +1,54 @@
+"""Server tests. Run from the repository root: python -m unittest discover tests"""
+import http.client, json, os, socket, subprocess, sys, tempfile, time, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CLIP = bytes(range(256)) * 8
+
+
+class ServerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        with open(os.path.join(cls.tmp.name, 'clip.mp4'), 'wb') as f: f.write(CLIP)
+        with socket.socket() as s: s.bind(('127.0.0.1', 0)); cls.port = s.getsockname()[1]
+        env = dict(os.environ, VIDEOMARK_PORT=str(cls.port), PYTHONUTF8='1')
+        cls.proc = subprocess.Popen([sys.executable, os.path.join(ROOT, 'server.py'), cls.tmp.name], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(100):
+            try: socket.create_connection(('127.0.0.1', cls.port), 1).close(); return
+            except OSError: time.sleep(0.1)
+        raise RuntimeError('the server did not start')
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.proc.kill(); cls.proc.wait(); cls.tmp.cleanup()
+
+    def ask(self, method, path, body=None, headers={}):
+        c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=10)
+        c.request(method, path, body, headers); r = c.getresponse(); data = r.read(); c.close()
+        return r, data
+
+    def test_page_and_file_list(self):
+        r, data = self.ask('GET', '/')
+        self.assertEqual(r.status, 200); self.assertIn(b'VideoMark Player', data)
+        self.assertEqual(json.loads(self.ask('GET', '/api/files')[1]), ['clip.mp4'])
+
+    def test_seeking_uses_byte_ranges(self):
+        r, data = self.ask('GET', '/clip.mp4', headers={'Range': 'bytes=10-19'})
+        self.assertEqual(r.status, 206); self.assertEqual(data, CLIP[10:20])
+        self.assertEqual(r.getheader('Content-Range'), 'bytes 10-19/%d' % len(CLIP))
+
+    def test_marks_are_saved_as_json_and_text(self):
+        marks = [{'id': 'a', 't': 65.2, 'text': 'Cut this pause', 'audio': []}]
+        self.assertEqual(self.ask('POST', '/api/marks?file=clip.mp4', json.dumps(marks))[0].status, 200)
+        self.assertEqual(json.loads(self.ask('GET', '/api/marks?file=clip.mp4')[1]), marks)
+        with open(os.path.join(self.tmp.name, 'Marks', 'Marks.md'), encoding='utf-8') as f:
+            self.assertIn('- **1:05** — Cut this pause', f.read())
+
+    def test_other_sites_and_folders_are_refused(self):
+        self.assertEqual(self.ask('GET', '/api/files', headers={'Origin': 'https://example.com'})[0].status, 403)
+        self.assertEqual(self.ask('GET', '/api/files', headers={'Host': 'example.com'})[0].status, 403)
+        self.assertEqual(self.ask('GET', '/../server.py')[0].status, 404)
+
+
+if __name__ == '__main__':
+    unittest.main()
