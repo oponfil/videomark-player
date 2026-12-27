@@ -145,7 +145,7 @@ function showM(){
     const row=document.createElement('div');row.className='row';
     const t=document.createElement('span');t.className='time';t.textContent=short(m.t);t.title='Go to this time';t.onclick=()=>{v.currentTime=m.t};
     const mic=document.createElement('button');mic.className='mic';mic.textContent=rec&&rec.id===m.id?'■':'🎙';mic.title='Dictate a comment for this mark';mic.onclick=()=>{toggleRec(m.id);mic.blur()};
-    const x=document.createElement('button');x.className='del';x.textContent='×';x.title='Remove the mark';x.onclick=()=>{if(m.text&&!confirm('Remove the mark at '+short(m.t)+' and its comment?'))return;M=M.filter(q=>q!==m);saveM(true);showM()};
+    const x=document.createElement('button');x.className='del';x.textContent='×';x.title='Remove the mark';x.onclick=()=>{M=M.filter(q=>q!==m);saveM(true);showM()};
     const on=rec&&rec.id===m.id;const st=document.createElement(on?'canvas':'div');st.className=on?'wave':'st';
     row.append(t,st,mic,x);
     const ta=document.createElement('textarea');ta.value=m.text||'';ta.placeholder='What to fix here, by voice or text';ta.oninput=()=>{m.text=ta.value;saveM()};
