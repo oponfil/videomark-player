@@ -40,9 +40,12 @@ kbd{background:#17243a;border:1px solid #2c4162;border-radius:4px;padding:1px 6p
 .row{display:flex;align-items:center;gap:8px}
 .time{font:600 17px ui-monospace,Menlo,monospace;color:#ffb35a;cursor:pointer}
 .time:hover{text-decoration:underline}
-.mic{min-width:40px}
+.mic,.del{flex:none;width:38px;height:34px;padding:0;display:flex;align-items:center;justify-content:center}
+.mic svg,.del svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mic .solid{fill:currentColor}
 .mark.rec .mic{background:#7a1f18;border-color:#ff5a4d;color:#fff}
-.del{padding:6px 9px;color:#ff8a7a}
+.del{color:#ff8a7a}
+.del svg{stroke-width:2.6}
 textarea{display:block;width:100%;box-sizing:border-box;margin-top:8px;background:#0b1220;color:#dbe7f5;border:1px solid #2c4162;border-radius:6px;padding:6px 8px;font:14px/1.4 -apple-system,"Segoe UI",Helvetica,sans-serif;resize:vertical;min-height:40px}
 .st{flex:1;min-width:0;font-size:12px;color:#8fa6c2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wave{flex:1;min-width:0;height:28px}
@@ -137,6 +140,10 @@ function saveM(now){
   now?go():(saveT=setTimeout(go,400));
 }
 function status(id,txt,err){const e=document.querySelector('.mark[data-id="'+id+'"] .st');if(e){e.textContent=txt||'';e.title=txt||'';e.className='st'+(err?' err':'')}}
+const ICON={
+  mic:'<svg viewBox="0 0 24 24"><rect class="solid" x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>',
+  stop:'<svg viewBox="0 0 24 24"><rect class="solid" x="7" y="7" width="10" height="10" rx="1"/></svg>',
+  del:'<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>'};
 function showM(){
   updAdd();M.sort((a,b)=>a.t-b.t);box.innerHTML='';
   if(!M.length){const e=document.createElement('div');e.id='empty';e.innerHTML='No marks yet.<br><br>Press <kbd>M</kbd> to add a mark at the current time. Then click the microphone on the mark and say what to fix.';box.appendChild(e);return}
@@ -144,8 +151,8 @@ function showM(){
     const c=document.createElement('div');c.className='mark'+(rec&&rec.id===m.id?' rec':'');c.dataset.id=m.id;
     const row=document.createElement('div');row.className='row';
     const t=document.createElement('span');t.className='time';t.textContent=short(m.t);t.title='Go to this time';t.onclick=()=>{v.currentTime=m.t};
-    const mic=document.createElement('button');mic.className='mic';mic.textContent=rec&&rec.id===m.id?'■':'🎙';mic.title='Dictate a comment for this mark';mic.onclick=()=>{toggleRec(m.id);mic.blur()};
-    const x=document.createElement('button');x.className='del';x.textContent='×';x.title='Remove the mark';x.onclick=()=>{M=M.filter(q=>q!==m);saveM(true);showM()};
+    const mic=document.createElement('button');mic.className='mic';mic.innerHTML=rec&&rec.id===m.id?ICON.stop:ICON.mic;mic.title='Dictate a comment for this mark';mic.onclick=()=>{toggleRec(m.id);mic.blur()};
+    const x=document.createElement('button');x.className='del';x.innerHTML=ICON.del;x.title='Remove the mark';x.onclick=()=>{M=M.filter(q=>q!==m);saveM(true);showM()};
     const on=rec&&rec.id===m.id;const st=document.createElement(on?'canvas':'div');st.className=on?'wave':'st';
     row.append(t,st,mic,x);
     const ta=document.createElement('textarea');ta.value=m.text||'';ta.placeholder='What to fix here, by voice or text';ta.oninput=()=>{m.text=ta.value;saveM()};
