@@ -25,7 +25,7 @@ kbd{background:#17243a;border:1px solid #2c4162;border-radius:4px;padding:1px 6p
 #side{width:360px;flex:none;border-left:1px solid #22324d;display:flex;flex-direction:column;background:#0e1728}
 #sidehead{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #22324d}
 #sidehead b{flex:1;font-size:16px}
-#marks{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+#marks{flex:1;overflow-y:auto;scrollbar-gutter:stable;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
 #marks::-webkit-scrollbar{width:14px}
 #marks::-webkit-scrollbar-track{background:#17243a;border-left:1px solid #22324d}
 #marks::-webkit-scrollbar-thumb{background:#ffb35a;border-radius:7px;border:3px solid #17243a;min-height:40px}
@@ -37,18 +37,18 @@ kbd{background:#17243a;border:1px solid #2c4162;border-radius:4px;padding:1px 6p
 .mark{background:#141f33;border:1px solid #2c4162;border-radius:8px;padding:8px}
 .mark.cur{border-color:#ffb35a}
 .mark.rec{border-color:#ff5a4d;box-shadow:0 0 0 2px #ff5a4d55}
-.row{display:flex;align-items:center;gap:8px}
-.time{font:600 17px ui-monospace,Menlo,monospace;color:#ffb35a;cursor:pointer}
+.row{display:flex;align-items:center;gap:6px}
+.time{font:600 16px/22px ui-monospace,Menlo,monospace;color:#ffb35a;cursor:pointer}
 .time:hover{text-decoration:underline}
-.mic,.del{flex:none;width:38px;height:34px;padding:0;display:flex;align-items:center;justify-content:center}
-.mic svg,.del svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.now,.mic,.del{flex:none;width:28px;height:22px;padding:0;display:flex;align-items:center;justify-content:center}
+.now svg,.mic svg,.del svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mic .solid{fill:currentColor}
 .mark.rec .mic{background:#7a1f18;border-color:#ff5a4d;color:#fff}
 .del{color:#ff8a7a}
 .del svg{stroke-width:2.6}
-textarea{display:block;width:100%;box-sizing:border-box;margin-top:8px;background:#0b1220;color:#dbe7f5;border:1px solid #2c4162;border-radius:6px;padding:6px 8px;font:14px/1.4 -apple-system,"Segoe UI",Helvetica,sans-serif;resize:vertical;min-height:40px}
+textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;background:#0b1220;color:#dbe7f5;border:1px solid #2c4162;border-radius:6px;padding:6px 8px;font:14px/1.4 -apple-system,"Segoe UI",Helvetica,sans-serif;resize:none;overflow:hidden}
 .st{flex:1;min-width:0;font-size:12px;color:#8fa6c2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wave{flex:1;min-width:0;height:28px}
+.wave{flex:1;min-width:0;height:22px}
 .st.err{color:#ff8a7a}
 #warn{display:none;background:#3a2410;color:#ffcf99;padding:8px 14px;font-size:14px}
 </style></head><body>
@@ -78,7 +78,7 @@ textarea{display:block;width:100%;box-sizing:border-box;margin-top:8px;backgroun
 <div id="side">
   <div id="sidehead"><b>Marks</b><button id="clr">Clear all</button></div>
   <div id="marks"></div>
-  <button id="add">+ Mark and voice at 0:00</button>
+  <button id="add">+ Mark and voice at 0:00.0</button>
 </div>
 <script>
 const API=location.protocol.startsWith('http');
@@ -86,7 +86,8 @@ if(!API)document.getElementById('warn').style.display='block';
 let files=[];   // the list comes from the server (/api/files)
 const v=document.getElementById('v'),tc=document.getElementById('tc'),sel=document.getElementById('sel'),box=document.getElementById('marks');
 const LS={getItem(k){try{return localStorage.getItem(k)}catch(e){return null}},setItem(k,x){try{localStorage.setItem(k,x)}catch(e){}},removeItem(k){try{localStorage.removeItem(k)}catch(e){}}};
-const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10%10);
+const tenths=t=>Math.floor(t*10+1e-4);   // the small addition keeps 64.1 from turning into 64.0
+const fmt=t=>{const n=tenths(t);return Math.floor(n/600)+':'+String(Math.floor(n/10)%60).padStart(2,'0')+'.'+n%10};
 const short=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const key=()=>'pos:'+sel.value;
 function load(){v.src=encodeURI(sel.value);const t=parseFloat(LS.getItem(key())||0);v.addEventListener('loadedmetadata',()=>{if(t>0&&t<v.duration-1)v.currentTime=t},{once:true})}
@@ -104,7 +105,8 @@ function paint(){
   const d=isFinite(v.duration)?v.duration:0,t=v.currentTime||0;
   if(!drag)seek.value=d?t/d:0;
   seek.style.setProperty('--p',seek.value*100+'%');
-  const s=short(t)+' / '+short(d);if($('dur').textContent!==s)$('dur').textContent=s;
+  const s=fmt(t)+' / '+short(d);if($('dur').textContent!==s)$('dur').textContent=s;
+  updAdd();
   requestAnimationFrame(paint);
 }
 const showVol=()=>{const x=v.muted?0:v.volume;vol.value=x;vol.style.setProperty('--p',x*100+'%');icon($('mute'),x===0)};
@@ -119,11 +121,11 @@ v.addEventListener('click',playPause);v.addEventListener('dblclick',fullScr);
 $('play').onclick=()=>{playPause();$('play').blur()};
 $('mute').onclick=()=>{if(v.muted||!v.volume){v.muted=false;if(!v.volume)v.volume=1}else v.muted=true;$('mute').blur()};
 $('full').onclick=()=>{fullScr();$('full').blur()};
-showVol();paint();
+showVol();
 const rates=[0.5,0.75,1,1.05,1.1,1.15,1.25,1.5,1.75,2,2.5,3];let ri=2;
 v.addEventListener('loadedmetadata',()=>{ri=rates.indexOf(parseFloat(LS.getItem('rate')||1));if(ri<0)ri=2;setRate(0)});
 function setRate(d){ri=Math.max(0,Math.min(rates.length-1,ri+d));v.playbackRate=rates[ri];LS.setItem('rate',rates[ri]);document.getElementById('rate').textContent=rates[ri]+'×'}
-function copy(){navigator.clipboard&&navigator.clipboard.writeText(short(v.currentTime))}
+function copy(){navigator.clipboard&&navigator.clipboard.writeText(fmt(v.currentTime))}
 
 // ---------- marks: {id, t (seconds), text, audio:[files]} ----------
 let M=[],saveT=0,rec=null; // rec={id,mr,stream,chunks}
@@ -140,30 +142,47 @@ function saveM(now){
   now?go():(saveT=setTimeout(go,400));
 }
 function status(id,txt,err){const e=document.querySelector('.mark[data-id="'+id+'"] .st');if(e){e.textContent=txt||'';e.title=txt||'';e.className='st'+(err?' err':'')}}
+// Text goes into a comment at a position. A voice comment remembers where it started (A), so a time added
+// while it is still being recorded or transcribed stays after the spoken words.
+const A={};   // mark id -> positions of voice comments that have no text yet
+function insert(m,pos,s,own){
+  const a=(m.text||'').slice(0,pos),b=(m.text||'').slice(pos);
+  const left=(a&&!/\s$/.test(a)?' ':'')+s,add=left+(b&&!/^[\s.,;:!?)]/.test(b)?' ':'');
+  m.text=a+add+b;
+  for(const p of A[m.id]||[])if(p!==own&&(p.n>a.length||own&&p.n===a.length))p.n+=add.length;
+  return a.length+left.length;
+}
+const fit=ta=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+2+'px'};   // 2: the borders
+function fitAll(){const y=box.scrollTop;box.querySelectorAll('textarea').forEach(fit);box.scrollTop=y}
+let boxW=0;new ResizeObserver(()=>{if(box.clientWidth!==boxW){boxW=box.clientWidth;fitAll()}}).observe(box);
 const ICON={
+  now:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
   mic:'<svg viewBox="0 0 24 24"><rect class="solid" x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>',
   stop:'<svg viewBox="0 0 24 24"><rect class="solid" x="7" y="7" width="10" height="10" rx="1"/></svg>',
   del:'<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>'};
 function showM(){
-  updAdd();M.sort((a,b)=>a.t-b.t);box.innerHTML='';
+  const y=box.scrollTop;updAdd();M.sort((a,b)=>a.t-b.t);box.innerHTML='';
   if(!M.length){const e=document.createElement('div');e.id='empty';e.innerHTML='No marks yet.<br><br>Press <kbd>M</kbd> to add a mark at the current time. Then click the microphone on the mark and say what to fix.';box.appendChild(e);return}
   M.forEach(m=>{
     const c=document.createElement('div');c.className='mark'+(rec&&rec.id===m.id?' rec':'');c.dataset.id=m.id;
     const row=document.createElement('div');row.className='row';
-    const t=document.createElement('span');t.className='time';t.textContent=short(m.t);t.title='Go to this time';t.onclick=()=>{v.currentTime=m.t};
+    const t=document.createElement('span');t.className='time';t.textContent=fmt(m.t);t.title='Go to this time';t.onclick=()=>{v.currentTime=m.t};
     const mic=document.createElement('button');mic.className='mic';mic.innerHTML=rec&&rec.id===m.id?ICON.stop:ICON.mic;mic.title='Dictate a comment for this mark';mic.onclick=()=>{toggleRec(m.id);mic.blur()};
     const x=document.createElement('button');x.className='del';x.innerHTML=ICON.del;x.title='Remove the mark';x.onclick=()=>{M=M.filter(q=>q!==m);saveM(true);showM()};
     const on=rec&&rec.id===m.id;const st=document.createElement(on?'canvas':'div');st.className=on?'wave':'st';
-    row.append(t,st,mic,x);
-    const ta=document.createElement('textarea');ta.value=m.text||'';ta.placeholder='What to fix here, by voice or text';ta.oninput=()=>{m.text=ta.value;saveM()};
+    const ta=document.createElement('textarea');ta.rows=1;ta.value=m.text||'';ta.placeholder='What to fix here, by voice or text';ta.oninput=()=>{m.text=ta.value;const y=box.scrollTop;fit(ta);box.scrollTop=y;saveM()};
+    const now=document.createElement('button');now.className='now';now.innerHTML=ICON.now;now.title='Insert the current time into the text';
+    now.onmousedown=e=>e.preventDefault();   // the cursor stays where it is
+    now.onclick=()=>{const p=insert(m,ta.selectionStart,fmt(v.currentTime));ta.value=m.text;ta.setSelectionRange(p,p);const y=box.scrollTop;fit(ta);box.scrollTop=y;saveM(true);now.blur()};
+    row.append(t,st,now,mic,x);
     c.append(row,ta);box.appendChild(c);
   });
+  fitAll();box.scrollTop=y;
 }
-function addMark(){const m={id:Date.now().toString(36),t:Math.round(v.currentTime*10)/10,text:'',audio:[]};M.push(m);saveM(true);showM();const e=document.querySelector('.mark[data-id="'+m.id+'"]');e&&e.scrollIntoView({block:'nearest'});return m}
+function addMark(){const m={id:Date.now().toString(36),t:tenths(v.currentTime)/10,text:'',audio:[]};M.push(m);saveM(true);showM();const e=document.querySelector('.mark[data-id="'+m.id+'"]');e&&e.scrollIntoView({block:'nearest'});return m}
 const addB=document.getElementById('add');
-function updAdd(){const t=Math.floor(v.currentTime);addB.classList.toggle('on',!!rec);addB.textContent=rec?'■ Stop recording':'+ Mark and voice at '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
+function updAdd(){addB.classList.toggle('on',!!rec);const s=rec?'■ Stop recording':'+ Mark and voice at '+fmt(v.currentTime);if(addB.textContent!==s)addB.textContent=s}
 addB.onclick=()=>{addB.blur();if(rec){rec.mr.stop();return}const m=addMark();toggleRec(m.id)};
-v.addEventListener('timeupdate',updAdd);
 document.getElementById('clr').onclick=()=>{if(M.length&&confirm('Clear all marks of this file and their comments?')){M=[];saveM(true);showM()}};
 
 // ---------- voice recording ----------
@@ -173,6 +192,7 @@ async function toggleRec(id){
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){status(id,'No access to the microphone: allow it in the browser',true);return}
   v.pause();
   const mr=new MediaRecorder(stream),chunks=[];rec={id,mr,stream,chunks};
+  const at={n:((M.find(q=>q.id===id)||{}).text||'').length};(A[id]=A[id]||[]).push(at);
   mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
   mr.onstop=async()=>{
     stream.getTracks().forEach(t=>t.stop());if(rec&&rec.mr===mr)rec=null;showM();
@@ -184,8 +204,9 @@ async function toggleRec(id){
       const j=await r.json();
       if(j.audio)(m.audio=m.audio||[]).push(j.audio);
       if(j.error){saveM(true);status(id,'Not transcribed, the recording is saved: '+j.error,true);return}
-      m.text=((m.text||'').trim()+' '+(j.text||'')).trim();saveM(true);showM();status(id,j.text?'Transcribed':'No speech heard',!j.text);
+      if(j.text)insert(m,at.n,j.text,at);saveM(true);showM();status(id,j.text?'Transcribed':'No speech heard',!j.text);
     }catch(e){status(id,'Error: the player server does not respond',true)}
+    finally{A[id]=A[id].filter(p=>p!==at)}
   };
   mr.start();showM();wave(stream,mr);
 }
@@ -232,6 +253,6 @@ v.addEventListener('mousedown',()=>{const a=document.activeElement;a&&a.tagName=
   files.forEach(f=>{const o=document.createElement('option');o.textContent=f;sel.appendChild(o)});
   const last=LS.getItem('file');if(files.includes(last))sel.value=last;
   sel.onchange=()=>{LS.setItem('file',sel.value);load();loadM();sel.blur()};
-  load();loadM();
+  load();loadM();paint();
 })();
 </script></body></html>

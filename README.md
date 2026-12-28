@@ -34,6 +34,8 @@ The list shows `.mp4`, `.mov` and `.webm` files from that folder, newest first.
 
 The **+ Mark and voice** button adds a mark and starts recording. Click it again to stop, and the text appears in the mark.
 
+The clock button on a mark inserts the current time into its text, for example to show where a cut ends.
+
 ## Where the marks are saved
 
 The player creates a `Marks` folder next to your videos:
