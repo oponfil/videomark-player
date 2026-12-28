@@ -23,7 +23,10 @@ button,select,label.b{background:#17243a;color:#dbe7f5;border:1px solid #2c4162;
 #lang{margin-left:auto;font-weight:600}
 #help{padding:6px 14px 8px;color:#8fa6c2;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 kbd{background:#17243a;border:1px solid #2c4162;border-radius:4px;padding:1px 6px;color:#dbe7f5}
-#side{width:360px;flex:none;border-left:1px solid #22324d;display:flex;flex-direction:column;background:#0e1728}
+#side{position:relative;box-sizing:border-box;width:clamp(280px,var(--w,361px),max(280px,100vw - 480px));flex:none;border-left:1px solid #22324d;display:flex;flex-direction:column;background:#0e1728}
+#grip{position:absolute;left:-5px;top:0;bottom:0;width:9px;z-index:1;cursor:col-resize;touch-action:none}
+#grip::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:3px}
+#grip:hover::after,#grip.on::after{background:#5ad7ff}
 #sidehead{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #22324d}
 #sidehead b{flex:1;font-size:16px}
 #marks{flex:1;overflow-y:auto;scrollbar-gutter:stable;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
@@ -76,6 +79,7 @@ textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;backgroun
   <div id="help" data-t><kbd>←</kbd> <kbd>→</kbd> 3 seconds · <kbd>Shift</kbd>+arrows 15 seconds · <kbd>Space</kbd> pause · <kbd>↑</kbd> <kbd>↓</kbd> speed · <kbd>F</kbd> full screen · <kbd>C</kbd> copy the time · <kbd>M</kbd> add a mark</div>
 </div>
 <div id="side">
+  <div id="grip"></div>
   <div id="sidehead"><b data-t>Marks</b></div>
   <div id="marks"></div>
   <button id="add">+ Mark and voice at 0:00.0</button>
@@ -95,6 +99,7 @@ const RU={
   'speed':'скорость',
   '<kbd>←</kbd> <kbd>→</kbd> 3 seconds · <kbd>Shift</kbd>+arrows 15 seconds · <kbd>Space</kbd> pause · <kbd>↑</kbd> <kbd>↓</kbd> speed · <kbd>F</kbd> full screen · <kbd>C</kbd> copy the time · <kbd>M</kbd> add a mark':'<kbd>←</kbd> <kbd>→</kbd> 3 секунды · <kbd>Shift</kbd>+стрелки 15 секунд · <kbd>Пробел</kbd> пауза · <kbd>↑</kbd> <kbd>↓</kbd> скорость · <kbd>F</kbd> весь экран · <kbd>C</kbd> скопировать время · <kbd>M</kbd> поставить метку',
   'Marks':'Метки',
+  'Drag to change the width, double-click to reset':'Потяните, чтобы изменить ширину, двойной щелчок вернёт обычную',
   '+ Mark and voice at ':'+ Метка и голос на ',
   '■ Stop recording':'■ Остановить запись',
   'No marks yet.<br><br>Press <kbd>M</kbd> to add a mark at the current time. Then click the microphone on the mark and say what to fix.':'Меток пока нет.<br><br>Нажмите <kbd>M</kbd>, чтобы поставить метку на текущее время. Потом нажмите микрофон на метке и скажите, что исправить.',
@@ -201,8 +206,23 @@ function insert(m,pos,s,own){
   return a.length+left.length;
 }
 const fit=ta=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+2+'px'};   // 2: the borders
-function fitAll(){const y=box.scrollTop;box.querySelectorAll('textarea').forEach(fit);box.scrollTop=y}
+// All heights are measured at once, so that a long list keeps up with the mouse; the mark at the top of the view stays in its place.
+function fitAll(){
+  const y=box.scrollTop,top=y&&[...box.children].find(e=>e.offsetTop+e.offsetHeight>box.offsetTop+y),was=top&&top.offsetTop;
+  const all=[...box.querySelectorAll('textarea')];all.forEach(e=>{e.style.height='auto'});
+  const h=all.map(e=>e.scrollHeight);all.forEach((e,i)=>{e.style.height=h[i]+2+'px'});
+  box.scrollTop=top?y+top.offsetTop-was:y;
+}
 let boxW=0;new ResizeObserver(()=>{if(box.clientWidth!==boxW){boxW=box.clientWidth;fitAll()}}).observe(box);
+// ---------- width of the marks panel: drag its left edge ----------
+const side=document.getElementById('side'),grip=document.getElementById('grip');
+const setW=w=>{if(w>0)side.style.setProperty('--w',w+'px');else side.style.removeProperty('--w')};
+setW(+LS.getItem('side'));say(grip,'title','Drag to change the width, double-click to reset');
+grip.onmousedown=e=>e.preventDefault();   // the cursor stays in the comment
+grip.onpointerdown=e=>{if(e.button)return;grip.setPointerCapture(e.pointerId);grip.className='on';grip.dx=side.getBoundingClientRect().left-e.clientX};
+grip.onpointermove=e=>{if(grip.className)setW(innerWidth-e.clientX-grip.dx)};
+grip.onlostpointercapture=()=>{grip.className='';LS.setItem('side',side.offsetWidth)};
+grip.ondblclick=()=>{setW(0);LS.removeItem('side')};
 const ICON={
   now:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
   mic:'<svg viewBox="0 0 24 24"><rect class="solid" x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>',

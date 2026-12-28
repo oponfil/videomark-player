@@ -36,6 +36,8 @@ The **+ Mark and voice** button adds a mark and starts recording. Click it again
 
 The clock button on a mark inserts the current time into its text, for example to show where a cut ends.
 
+Drag the left edge of the marks panel to make it wider or narrower. The width is remembered, and a double-click on the edge resets it.
+
 The interface is in English. The **RU** button in the top right corner of the player switches it to Russian, **EN** switches it back, and the choice is remembered.
 
 ## Where the marks are saved
