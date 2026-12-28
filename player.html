@@ -18,8 +18,9 @@ video{flex:1;min-height:0;width:100%;background:#000;cursor:pointer}
 #bar input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:#fff}
 #bar input::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#5ad7ff var(--p),#2c4162 var(--p))}
 #bar input::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff}
-#tc{font:600 30px ui-monospace,Menlo,monospace;color:#5ad7ff;min-width:150px}
+#tc{font:600 30px ui-monospace,Menlo,Consolas,monospace;color:#5ad7ff;min-width:150px}
 button,select,label.b{background:#17243a;color:#dbe7f5;border:1px solid #2c4162;border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer}
+#lang{margin-left:auto;font-weight:600}
 #help{padding:6px 14px 8px;color:#8fa6c2;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 kbd{background:#17243a;border:1px solid #2c4162;border-radius:4px;padding:1px 6px;color:#dbe7f5}
 #side{width:360px;flex:none;border-left:1px solid #22324d;display:flex;flex-direction:column;background:#0e1728}
@@ -38,7 +39,7 @@ kbd{background:#17243a;border:1px solid #2c4162;border-radius:4px;padding:1px 6p
 .mark.cur{border-color:#ffb35a}
 .mark.rec{border-color:#ff5a4d;box-shadow:0 0 0 2px #ff5a4d55}
 .row{display:flex;align-items:center;gap:6px}
-.time{font:600 16px/22px ui-monospace,Menlo,monospace;color:#ffb35a;cursor:pointer}
+.time{font:600 16px/22px ui-monospace,Menlo,Consolas,monospace;color:#ffb35a;cursor:pointer}
 .time:hover{text-decoration:underline}
 .now,.mic,.del{flex:none;width:28px;height:22px;padding:0;display:flex;align-items:center;justify-content:center}
 .now svg,.mic svg,.del svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -53,30 +54,29 @@ textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;backgroun
 #warn{display:none;background:#3a2410;color:#ffcf99;padding:8px 14px;font-size:14px}
 </style></head><body>
 <div id="main">
-  <div id="warn">The page is open as a file: marks stay in this browser and voice is not recorded. Start the player with start.command (macOS) or start.cmd (Windows) to use everything.</div>
+  <div id="warn" data-t>The page is open as a file: marks stay in this browser and voice is not recorded. Start the player with start.command (macOS) or start.cmd (Windows) to use everything.</div>
   <div id="top">
     <span id="tc">0:00.0</span>
     <select id="sel"></select>
-    <label class="b">Open another file<input id="file" type="file" accept="video/*" hidden></label>
-    <span>speed <b id="rate">1×</b></span>
+    <label class="b"><span data-t>Open another file</span><input id="file" type="file" accept="video/*" hidden></label>
+    <span><span data-t>speed</span> <b id="rate">1×</b></span>
+    <button id="lang"></button>
   </div>
   <div id="stage">
     <video id="v"></video>
     <div id="bar">
       <button id="play" title="Play and pause (Space)"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-      <span id="dur">0:00 / 0:00</span>
+      <span id="dur">0:00.0 / 0:00.0</span>
       <input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Position in the video">
       <button id="mute" title="Mute or unmute"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM15 8a5 5 0 0 1 0 8z"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM14.5 9.9l1.4-1.4 2.1 2.1 2.1-2.1 1.4 1.4-2.1 2.1 2.1 2.1-1.4 1.4-2.1-2.1-2.1 2.1-1.4-1.4 2.1-2.1z"/></svg></button>
       <input id="vol" type="range" min="0" max="1" step="any" value="1" aria-label="Volume">
       <button id="full" title="Full screen (F)"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
     </div>
   </div>
-  <div id="help">
-  <kbd>←</kbd> <kbd>→</kbd> 3 seconds · <kbd>Shift</kbd>+arrows 15 seconds · <kbd>Space</kbd> pause · <kbd>↑</kbd> <kbd>↓</kbd> speed · <kbd>F</kbd> full screen · <kbd>C</kbd> copy the time · <kbd>M</kbd> add a mark
-  </div>
+  <div id="help" data-t><kbd>←</kbd> <kbd>→</kbd> 3 seconds · <kbd>Shift</kbd>+arrows 15 seconds · <kbd>Space</kbd> pause · <kbd>↑</kbd> <kbd>↓</kbd> speed · <kbd>F</kbd> full screen · <kbd>C</kbd> copy the time · <kbd>M</kbd> add a mark</div>
 </div>
 <div id="side">
-  <div id="sidehead"><b>Marks</b><button id="clr">Clear all</button></div>
+  <div id="sidehead"><b data-t>Marks</b></div>
   <div id="marks"></div>
   <button id="add">+ Mark and voice at 0:00.0</button>
 </div>
@@ -88,7 +88,49 @@ const v=document.getElementById('v'),tc=document.getElementById('tc'),sel=docume
 const LS={getItem(k){try{return localStorage.getItem(k)}catch(e){return null}},setItem(k,x){try{localStorage.setItem(k,x)}catch(e){}},removeItem(k){try{localStorage.removeItem(k)}catch(e){}}};
 const tenths=t=>Math.floor(t*10+1e-4);   // the small addition keeps 64.1 from turning into 64.0
 const fmt=t=>{const n=tenths(t);return Math.floor(n/600)+':'+String(Math.floor(n/10)%60).padStart(2,'0')+'.'+n%10};
-const short=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+// ---------- interface language: English by default, the button in the top right corner switches to Russian ----------
+const RU={
+  'The page is open as a file: marks stay in this browser and voice is not recorded. Start the player with start.command (macOS) or start.cmd (Windows) to use everything.':'Страница открыта как файл: метки остаются в этом браузере, голос не записывается. Чтобы работало всё, запустите плеер через start.command (macOS) или start.cmd (Windows).',
+  'Open another file':'Открыть другой файл',
+  'speed':'скорость',
+  '<kbd>←</kbd> <kbd>→</kbd> 3 seconds · <kbd>Shift</kbd>+arrows 15 seconds · <kbd>Space</kbd> pause · <kbd>↑</kbd> <kbd>↓</kbd> speed · <kbd>F</kbd> full screen · <kbd>C</kbd> copy the time · <kbd>M</kbd> add a mark':'<kbd>←</kbd> <kbd>→</kbd> 3 секунды · <kbd>Shift</kbd>+стрелки 15 секунд · <kbd>Пробел</kbd> пауза · <kbd>↑</kbd> <kbd>↓</kbd> скорость · <kbd>F</kbd> весь экран · <kbd>C</kbd> скопировать время · <kbd>M</kbd> поставить метку',
+  'Marks':'Метки',
+  '+ Mark and voice at ':'+ Метка и голос на ',
+  '■ Stop recording':'■ Остановить запись',
+  'No marks yet.<br><br>Press <kbd>M</kbd> to add a mark at the current time. Then click the microphone on the mark and say what to fix.':'Меток пока нет.<br><br>Нажмите <kbd>M</kbd>, чтобы поставить метку на текущее время. Потом нажмите микрофон на метке и скажите, что исправить.',
+  'What to fix here, by voice or text':'Что исправить, голосом или текстом',
+  'Play and pause (Space)':'Воспроизведение и пауза (Пробел)',
+  'Position in the video':'Место в видео',
+  'Mute or unmute':'Выключить или включить звук',
+  'Volume':'Громкость',
+  'Full screen (F)':'Весь экран (F)',
+  'Go to this time':'Перейти к этому времени',
+  'Insert the current time into the text':'Вставить текущее время в текст',
+  'Dictate a comment for this mark':'Надиктовать комментарий к этой метке',
+  'Remove the mark':'Удалить метку',
+  'Transcribing…':'Распознаю…',
+  'Transcribed':'Распознано',
+  'No speech heard':'Речь не слышна',
+  'Not transcribed, the recording is saved: ':'Не распознано, запись сохранена: ',
+  'Voice works only when the player is started with its script':'Голос работает, только если плеер запущен своим скриптом',
+  'No access to the microphone: allow it in the browser':'Нет доступа к микрофону: разрешите его в браузере',
+  'Error: the player server does not respond':'Ошибка: сервер плеера не отвечает'};
+let lang=LS.getItem('lang')==='ru'?'ru':'en';
+const T=s=>lang==='ru'&&RU[s]||s;
+// say() puts an English phrase into an element in the chosen language and remembers it, so that a switch translates it in place.
+// k is 'text', 'html' or the name of an attribute; x is a tail that is not translated.
+const shown=new WeakMap();
+function put(e,k){const [s,x]=shown.get(e)[k];if(k==='text')e.textContent=T(s)+x;else if(k==='html')e.innerHTML=T(s);else e.setAttribute(k,T(s)+x)}
+function say(e,k,s,x=''){if(!shown.has(e))shown.set(e,{});shown.get(e)[k]=[s,x];put(e,k)}
+function setLang(l){
+  lang=l;LS.setItem('lang',l);document.documentElement.lang=l;
+  document.querySelectorAll('*').forEach(e=>{for(const k in shown.get(e)||{})put(e,k)});
+  const b=document.getElementById('lang');b.textContent=l==='ru'?'EN':'RU';b.title=l==='ru'?'Switch to English':'Переключить на русский';
+}
+document.querySelectorAll('[data-t]').forEach(e=>say(e,'html',e.innerHTML));
+for(const k of ['title','aria-label'])document.querySelectorAll('['+k+']').forEach(e=>say(e,k,e.getAttribute(k)));
+document.getElementById('lang').onclick=e=>{setLang(lang==='ru'?'en':'ru');e.currentTarget.blur()};
+setLang(lang);
 const key=()=>'pos:'+sel.value;
 function load(){v.src=encodeURI(sel.value);const t=parseFloat(LS.getItem(key())||0);v.addEventListener('loadedmetadata',()=>{if(t>0&&t<v.duration-1)v.currentTime=t},{once:true})}
 setInterval(()=>{if(v.currentTime>0)LS.setItem(key(),v.currentTime)},500);
@@ -105,7 +147,7 @@ function paint(){
   const d=isFinite(v.duration)?v.duration:0,t=v.currentTime||0;
   if(!drag)seek.value=d?t/d:0;
   seek.style.setProperty('--p',seek.value*100+'%');
-  const s=fmt(t)+' / '+short(d);if($('dur').textContent!==s)$('dur').textContent=s;
+  const s=fmt(t)+' / '+fmt(d);if($('dur').textContent!==s)$('dur').textContent=s;
   updAdd();
   requestAnimationFrame(paint);
 }
@@ -141,7 +183,13 @@ function saveM(now){
   const go=()=>{if(API)fetch('/api/marks?file='+encodeURIComponent(sel.value),{method:'POST',body:JSON.stringify(M)}).catch(()=>{});else LS.setItem(mk(),JSON.stringify(M))};
   now?go():(saveT=setTimeout(go,400));
 }
-function status(id,txt,err){const e=document.querySelector('.mark[data-id="'+id+'"] .st');if(e){e.textContent=txt||'';e.title=txt||'';e.className='st'+(err?' err':'')}}
+// The list is drawn anew on every change, so the state of each mark is kept here: 'Transcribing…' stays until the text comes.
+const S={};   // mark id -> [phrase, is it an error, tail]
+function status(id,txt,err,tail){S[id]=[txt,err,tail];drawStatus(id)}
+function drawStatus(id){
+  const e=document.querySelector('.mark[data-id="'+id+'"] .st'),[txt,err,tail]=(A[id]||[]).some(p=>p.busy)?['Transcribing…']:S[id]||[];
+  if(e&&txt){say(e,'text',txt,tail);say(e,'title',txt,tail);e.className='st'+(err?' err':'')}
+}
 // Text goes into a comment at a position. A voice comment remembers where it started (A), so a time added
 // while it is still being recorded or transcribed stays after the spoken words.
 const A={};   // mark id -> positions of voice comments that have no text yet
@@ -162,28 +210,28 @@ const ICON={
   del:'<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>'};
 function showM(){
   const y=box.scrollTop;updAdd();M.sort((a,b)=>a.t-b.t);box.innerHTML='';
-  if(!M.length){const e=document.createElement('div');e.id='empty';e.innerHTML='No marks yet.<br><br>Press <kbd>M</kbd> to add a mark at the current time. Then click the microphone on the mark and say what to fix.';box.appendChild(e);return}
+  if(!M.length){const e=document.createElement('div');e.id='empty';say(e,'html','No marks yet.<br><br>Press <kbd>M</kbd> to add a mark at the current time. Then click the microphone on the mark and say what to fix.');box.appendChild(e);return}
   M.forEach(m=>{
     const c=document.createElement('div');c.className='mark'+(rec&&rec.id===m.id?' rec':'');c.dataset.id=m.id;
     const row=document.createElement('div');row.className='row';
-    const t=document.createElement('span');t.className='time';t.textContent=fmt(m.t);t.title='Go to this time';t.onclick=()=>{v.currentTime=m.t};
-    const mic=document.createElement('button');mic.className='mic';mic.innerHTML=rec&&rec.id===m.id?ICON.stop:ICON.mic;mic.title='Dictate a comment for this mark';mic.onclick=()=>{toggleRec(m.id);mic.blur()};
-    const x=document.createElement('button');x.className='del';x.innerHTML=ICON.del;x.title='Remove the mark';x.onclick=()=>{M=M.filter(q=>q!==m);saveM(true);showM()};
+    const t=document.createElement('span');t.className='time';t.textContent=fmt(m.t);say(t,'title','Go to this time');t.onclick=()=>{v.currentTime=m.t};
+    const mic=document.createElement('button');mic.className='mic';mic.innerHTML=rec&&rec.id===m.id?ICON.stop:ICON.mic;say(mic,'title','Dictate a comment for this mark');mic.onclick=()=>{toggleRec(m.id);mic.blur()};
+    const x=document.createElement('button');x.className='del';x.innerHTML=ICON.del;say(x,'title','Remove the mark');x.onclick=()=>{M=M.filter(q=>q!==m);saveM(true);showM()};
     const on=rec&&rec.id===m.id;const st=document.createElement(on?'canvas':'div');st.className=on?'wave':'st';
-    const ta=document.createElement('textarea');ta.rows=1;ta.value=m.text||'';ta.placeholder='What to fix here, by voice or text';ta.oninput=()=>{m.text=ta.value;const y=box.scrollTop;fit(ta);box.scrollTop=y;saveM()};
-    const now=document.createElement('button');now.className='now';now.innerHTML=ICON.now;now.title='Insert the current time into the text';
+    const ta=document.createElement('textarea');ta.rows=1;ta.value=m.text||'';say(ta,'placeholder','What to fix here, by voice or text');ta.oninput=()=>{m.text=ta.value;const y=box.scrollTop;fit(ta);box.scrollTop=y;saveM()};
+    const now=document.createElement('button');now.className='now';now.innerHTML=ICON.now;say(now,'title','Insert the current time into the text');
     now.onmousedown=e=>e.preventDefault();   // the cursor stays where it is
     now.onclick=()=>{const p=insert(m,ta.selectionStart,fmt(v.currentTime));ta.value=m.text;ta.setSelectionRange(p,p);const y=box.scrollTop;fit(ta);box.scrollTop=y;saveM(true);now.blur()};
     row.append(t,st,now,mic,x);
     c.append(row,ta);box.appendChild(c);
   });
+  M.forEach(m=>{if((S[m.id]||[])[0]==='Transcribed')delete S[m.id];drawStatus(m.id)});
   fitAll();box.scrollTop=y;
 }
 function addMark(){const m={id:Date.now().toString(36),t:tenths(v.currentTime)/10,text:'',audio:[]};M.push(m);saveM(true);showM();const e=document.querySelector('.mark[data-id="'+m.id+'"]');e&&e.scrollIntoView({block:'nearest'});return m}
 const addB=document.getElementById('add');
-function updAdd(){addB.classList.toggle('on',!!rec);const s=rec?'■ Stop recording':'+ Mark and voice at '+fmt(v.currentTime);if(addB.textContent!==s)addB.textContent=s}
+function updAdd(){addB.classList.toggle('on',!!rec);const s=rec?T('■ Stop recording'):T('+ Mark and voice at ')+fmt(v.currentTime);if(addB.textContent!==s)addB.textContent=s}
 addB.onclick=()=>{addB.blur();if(rec){rec.mr.stop();return}const m=addMark();toggleRec(m.id)};
-document.getElementById('clr').onclick=()=>{if(M.length&&confirm('Clear all marks of this file and their comments?')){M=[];saveM(true);showM()}};
 
 // ---------- voice recording ----------
 async function toggleRec(id){
@@ -192,20 +240,20 @@ async function toggleRec(id){
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){status(id,'No access to the microphone: allow it in the browser',true);return}
   v.pause();
   const mr=new MediaRecorder(stream),chunks=[];rec={id,mr,stream,chunks};
-  const at={n:((M.find(q=>q.id===id)||{}).text||'').length};(A[id]=A[id]||[]).push(at);
+  const at={n:((M.find(q=>q.id===id)||{}).text||'').length};(A[id]=A[id]||[]).push(at);delete S[id];
   mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
   mr.onstop=async()=>{
     stream.getTracks().forEach(t=>t.stop());if(rec&&rec.mr===mr)rec=null;showM();
     const m=M.find(q=>q.id===id);if(!m||!chunks.length)return;
-    status(id,'Transcribing…');
+    at.busy=true;drawStatus(id);
     try{
       const blob=new Blob(chunks,{type:mr.mimeType});
       const r=await fetch('/api/voice?file='+encodeURIComponent(sel.value)+'&id='+id+'&t='+m.t,{method:'POST',headers:{'Content-Type':mr.mimeType},body:blob});
-      const j=await r.json();
+      const j=await r.json();at.busy=false;
       if(j.audio)(m.audio=m.audio||[]).push(j.audio);
-      if(j.error){saveM(true);status(id,'Not transcribed, the recording is saved: '+j.error,true);return}
+      if(j.error){saveM(true);status(id,'Not transcribed, the recording is saved: ',true,j.error);return}
       if(j.text)insert(m,at.n,j.text,at);saveM(true);showM();status(id,j.text?'Transcribed':'No speech heard',!j.text);
-    }catch(e){status(id,'Error: the player server does not respond',true)}
+    }catch(e){at.busy=false;status(id,'Error: the player server does not respond',true)}
     finally{A[id]=A[id].filter(p=>p!==at)}
   };
   mr.start();showM();wave(stream,mr);
