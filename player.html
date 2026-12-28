@@ -137,7 +137,9 @@ for(const k of ['title','aria-label'])document.querySelectorAll('['+k+']').forEa
 document.getElementById('lang').onclick=e=>{setLang(lang==='ru'?'en':'ru');e.currentTarget.blur()};
 setLang(lang);
 const key=()=>'pos:'+sel.value;
-function load(){v.src=encodeURI(sel.value);const t=parseFloat(LS.getItem(key())||0);v.addEventListener('loadedmetadata',()=>{if(t>0&&t<v.duration-1)v.currentTime=t},{once:true})}
+// Each tab remembers its own file, so that a page refresh does not open the file chosen last in another tab.
+const TAB={get(){try{return sessionStorage.getItem('file')}catch(e){return null}},set(f){try{sessionStorage.setItem('file',f)}catch(e){}}};
+function load(){TAB.set(sel.value);v.src=encodeURI(sel.value);const t=parseFloat(LS.getItem(key())||0);v.addEventListener('loadedmetadata',()=>{if(t>0&&t<v.duration-1)v.currentTime=t},{once:true})}
 setInterval(()=>{if(v.currentTime>0)LS.setItem(key(),v.currentTime)},500);
 addEventListener('beforeunload',()=>{if(v.currentTime>0)LS.setItem(key(),v.currentTime)});
 document.getElementById('file').onchange=e=>{const f=e.target.files[0];if(f){v.src=URL.createObjectURL(f)}};
@@ -319,7 +321,7 @@ v.addEventListener('mousedown',()=>{const a=document.activeElement;a&&a.tagName=
 (async function init(){
   if(API){try{const fs=await (await fetch('/api/files')).json();if(fs.length)files=fs}catch(e){}}
   files.forEach(f=>{const o=document.createElement('option');o.textContent=f;sel.appendChild(o)});
-  const last=LS.getItem('file');if(files.includes(last))sel.value=last;
+  const last=[TAB.get(),LS.getItem('file')].find(f=>files.includes(f));if(last)sel.value=last;
   sel.onchange=()=>{LS.setItem('file',sel.value);load();loadM();sel.blur()};
   load();loadM();paint();
 })();
