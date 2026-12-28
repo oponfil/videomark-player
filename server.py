@@ -44,7 +44,7 @@ def fw():
             for d in glob.glob(os.path.join(r, 'nvidia', '*', 'bin')): os.environ['PATH'] = d + os.pathsep + os.environ['PATH']
         import numpy as np
         from faster_whisper import WhisperModel
-        name = os.environ.get('WHISPER_MODEL', 'medium')
+        name = os.environ.get('WHISPER_MODEL', 'large-v3-turbo')
         for dev, ct in (('cuda', 'int8_float16'), ('cpu', 'int8')):
             try:
                 m = WhisperModel(name, device=dev, compute_type=ct)

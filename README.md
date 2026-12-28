@@ -54,7 +54,7 @@ Optional environment variables:
 | --- | --- |
 | `REVIEW_LANG` | Speech language, such as `en` or `ru`. Detected automatically by default. |
 | `REVIEW_PROMPT` | Names and terms from the video, to help transcription. |
-| `WHISPER_MODEL` | faster-whisper model on Windows, `medium` by default. |
+| `WHISPER_MODEL` | faster-whisper model on Windows, `large-v3-turbo` by default, the same as on macOS. |
 | `VIDEOMARK_PORT` | Port for `server.py`, 8765 by default. The start scripts always open 8765. |
 
 The server listens only on this computer and rejects requests from other websites.
