@@ -37,6 +37,7 @@ kbd{background:#17243a;border:1px solid #2c4162;border-radius:4px;padding:1px 6p
 #add{margin:10px 12px;padding:10px;font-size:15px;font-weight:600;color:#ffb35a;border:1px dashed #ffb35a;background:#141f33;border-radius:8px;cursor:pointer}
 #add:hover{background:#1d2c47}
 #add.on{color:#fff;background:#b3261e;border:1px solid #ff6b5e}
+#oops{background:#3a2410;color:#ffcf99;padding:8px 12px;font-size:13px;line-height:1.4}
 #empty{color:#8fa6c2;font-size:14px;line-height:1.5}
 .mark{background:#141f33;border:1px solid #2c4162;border-radius:8px;padding:8px}
 .mark.cur{border-color:#ffb35a}
@@ -81,6 +82,7 @@ textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;backgroun
 <div id="side">
   <div id="grip"></div>
   <div id="sidehead"><b data-t>Marks</b></div>
+  <div id="oops" hidden></div>
   <div id="marks"></div>
   <button id="add">+ Mark and voice at 0:00.0</button>
 </div>
@@ -103,6 +105,8 @@ const RU={
   '+ Mark and voice at ':'+ Метка и голос на ',
   '■ Stop recording':'■ Остановить запись',
   'No marks yet.<br><br>Press <kbd>M</kbd> to add a mark at the current time. Then click the microphone on the mark and say what to fix.':'Меток пока нет.<br><br>Нажмите <kbd>M</kbd>, чтобы поставить метку на текущее время. Потом нажмите микрофон на метке и скажите, что исправить.',
+  'The marks did not load, trying again. New marks can be added after that, so that the saved ones are not overwritten.':'Метки не загрузились, пробую ещё раз. Новые можно будет ставить после этого, чтобы не затереть сохранённые.',
+  'The last changes are not saved yet, trying again. Do not close this page.':'Последние изменения ещё не сохранены, пробую ещё раз. Не закрывайте эту страницу.',
   'What to fix here, by voice or text':'Что исправить, голосом или текстом',
   'Play and pause (Space)':'Воспроизведение и пауза (Пробел)',
   'Position in the video':'Место в видео',
@@ -177,18 +181,51 @@ function setRate(d){ri=Math.max(0,Math.min(rates.length-1,ri+d));v.playbackRate=
 function copy(){navigator.clipboard&&navigator.clipboard.writeText(fmt(v.currentTime))}
 
 // ---------- marks: {id, t (seconds), text, audio:[files]} ----------
-let M=[],saveT=0,rec=null; // rec={id,mr,stream,chunks}
-const mk=()=>'marks2:'+sel.value;
-async function loadM(){
-  M=[];
-  if(API){try{M=await (await fetch('/api/marks?file='+encodeURIComponent(sel.value))).json()}catch(e){M=[]}}
-  else{try{M=JSON.parse(LS.getItem(mk())||'null')||(JSON.parse(LS.getItem('marks:'+sel.value)||'[]')).map((s,i)=>{const p=s.split(':');return{id:'o'+i,t:p[0]*60+ +p[1],text:'',audio:[]}})}catch(e){M=[]}}
-  showM();
+let M=[],MF=null,CUR=null,saveT=0,rec=null;   // M: marks of the file MF, MF is null until they are loaded; CUR: the chosen file; rec={id,mr,stream,chunks}
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),url=f=>'/api/marks?file='+encodeURIComponent(f),bad={};
+function oops(k,on){
+  bad[k]=on;const e=document.getElementById('oops');e.hidden=!bad.load&&!bad.save;
+  if(!e.hidden)say(e,'text',bad.load?'The marks did not load, trying again. New marks can be added after that, so that the saved ones are not overwritten.':'The last changes are not saved yet, trying again. Do not close this page.');
 }
-function saveM(now){
-  clearTimeout(saveT);
-  const go=()=>{if(API)fetch('/api/marks?file='+encodeURIComponent(sel.value),{method:'POST',body:JSON.stringify(M)}).catch(()=>{});else LS.setItem(mk(),JSON.stringify(M))};
-  now?go():(saveT=setTimeout(go,400));
+async function getMarks(f){
+  if(!API)try{return JSON.parse(LS.getItem('marks2:'+f)||'null')||(JSON.parse(LS.getItem('marks:'+f)||'[]')).map((s,i)=>{const p=s.split(':');return{id:'o'+i,t:p[0]*60+ +p[1],text:'',audio:[]}})}catch(e){return[]}
+  if(Q.has(f))return JSON.parse(Q.get(f));
+  const r=await fetch(url(f));if(!r.ok)throw Error(r.status);return r.json();
+}
+// Marks can be changed only after they are loaded: otherwise an empty list would be saved over them.
+let loading=Promise.resolve();
+function loadM(){
+  if(saveT)keep();
+  if(rec)rec.mr.stop();
+  const f=CUR=sel.value,me={};loadM.last=me;MF=null;M=[];box.innerHTML='';oops('load',false);
+  return loading=(async()=>{
+    while(loadM.last===me){
+      try{const m=await getMarks(f);if(loadM.last===me){M=m;MF=f;oops('load',false);showM()}return}
+      catch(e){if(loadM.last===me){oops('load',true);await wait(2000)}}
+    }
+  })();
+}
+// Lists that the server has not confirmed yet wait in Q and are sent again until it does.
+const Q=new Map();let sending=false;
+function write(f,ms){const s=JSON.stringify(ms);if(!API){LS.setItem('marks2:'+f,s);return}Q.set(f,s);send()}
+async function send(){
+  if(sending)return;sending=true;
+  while(Q.size){
+    const [f,s]=Q.entries().next().value;
+    try{const r=await fetch(url(f),{method:'POST',body:s});if(!r.ok)throw Error(r.status);if(Q.get(f)===s)Q.delete(f);oops('save',false)}
+    catch(e){oops('save',true);await wait(2000)}
+  }
+  sending=false;
+}
+function keep(){clearTimeout(saveT);saveT=0;if(MF!==null)write(MF,M)}
+function saveM(now){clearTimeout(saveT);saveT=0;if(now)keep();else saveT=setTimeout(keep,400)}
+addEventListener('pagehide',()=>{if(saveT)keep();for(const [f,s] of Q)fetch(url(f),{method:'POST',body:s,keepalive:s.length<20000}).catch(()=>{})});
+// Changes the marks of a file that may no longer be the chosen one, for example when a transcript comes late.
+async function edit(f,fn){
+  for(;;){
+    if(CUR===f){while(MF===null)await loading;if(CUR!==f)continue;fn(M);saveM(true);showM();return}
+    const ms=await getMarks(f);if(CUR===f)continue;fn(ms);write(f,ms);return;
+  }
 }
 // The list is drawn anew on every change, so the state of each mark is kept here: 'Transcribing…' stays until the text comes.
 const S={};   // mark id -> [phrase, is it an error, tail]
@@ -250,31 +287,35 @@ function showM(){
   M.forEach(m=>{if((S[m.id]||[])[0]==='Transcribed')delete S[m.id];drawStatus(m.id)});
   fitAll();box.scrollTop=y;
 }
-function addMark(){const m={id:Date.now().toString(36),t:tenths(v.currentTime)/10,text:'',audio:[]};M.push(m);saveM(true);showM();const e=document.querySelector('.mark[data-id="'+m.id+'"]');e&&e.scrollIntoView({block:'nearest'});return m}
+function addMark(){if(MF===null)return null;const m={id:Date.now().toString(36),t:tenths(v.currentTime)/10,text:'',audio:[]};M.push(m);saveM(true);showM();const e=document.querySelector('.mark[data-id="'+m.id+'"]');e&&e.scrollIntoView({block:'nearest'});return m}
 const addB=document.getElementById('add');
 function updAdd(){addB.classList.toggle('on',!!rec);const s=rec?T('■ Stop recording'):T('+ Mark and voice at ')+fmt(v.currentTime);if(addB.textContent!==s)addB.textContent=s}
-addB.onclick=()=>{addB.blur();if(rec){rec.mr.stop();return}const m=addMark();toggleRec(m.id)};
+addB.onclick=()=>{addB.blur();if(rec){rec.mr.stop();return}const m=addMark();if(m)toggleRec(m.id)};
 
 // ---------- voice recording ----------
 async function toggleRec(id){
   if(rec){const same=rec.id===id;rec.mr.stop();if(same)return}
   if(!API){status(id,'Voice works only when the player is started with its script',true);return}
-  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){status(id,'No access to the microphone: allow it in the browser',true);return}
+  const file=MF;let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){status(id,'No access to the microphone: allow it in the browser',true);return}
+  const m0=M.find(q=>q.id===id);if(MF!==file||!m0){stream.getTracks().forEach(t=>t.stop());return}   // the file was switched meanwhile
   v.pause();
   const mr=new MediaRecorder(stream),chunks=[];rec={id,mr,stream,chunks};
-  const at={n:((M.find(q=>q.id===id)||{}).text||'').length};(A[id]=A[id]||[]).push(at);delete S[id];
+  const at={n:(m0.text||'').length};(A[id]=A[id]||[]).push(at);delete S[id];
   mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
   mr.onstop=async()=>{
     stream.getTracks().forEach(t=>t.stop());if(rec&&rec.mr===mr)rec=null;showM();
-    const m=M.find(q=>q.id===id);if(!m||!chunks.length)return;
+    if(!chunks.length||MF===file&&!M.some(q=>q.id===id))return;   // nothing was recorded or the mark was removed
     at.busy=true;drawStatus(id);
     try{
       const blob=new Blob(chunks,{type:mr.mimeType});
-      const r=await fetch('/api/voice?file='+encodeURIComponent(sel.value)+'&id='+id+'&t='+m.t,{method:'POST',headers:{'Content-Type':mr.mimeType},body:blob});
-      const j=await r.json();at.busy=false;
-      if(j.audio)(m.audio=m.audio||[]).push(j.audio);
-      if(j.error){saveM(true);status(id,'Not transcribed, the recording is saved: ',true,j.error);return}
-      if(j.text)insert(m,at.n,j.text,at);saveM(true);showM();status(id,j.text?'Transcribed':'No speech heard',!j.text);
+      const r=await fetch('/api/voice?file='+encodeURIComponent(file)+'&id='+id+'&t='+m0.t,{method:'POST',headers:{'Content-Type':mr.mimeType},body:blob});
+      const j=await r.json();
+      await edit(file,ms=>{
+        at.busy=false;const m=ms.find(q=>q.id===id);if(!m)return;
+        if(j.audio)(m.audio=m.audio||[]).push(j.audio);
+        if(j.text)insert(m,at.n,j.text,at);
+      });
+      if(j.error)status(id,'Not transcribed, the recording is saved: ',true,j.error);else status(id,j.text?'Transcribed':'No speech heard',!j.text);
     }catch(e){at.busy=false;status(id,'Error: the player server does not respond',true)}
     finally{A[id]=A[id].filter(p=>p!==at)}
   };

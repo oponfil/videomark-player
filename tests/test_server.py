@@ -44,6 +44,26 @@ class ServerTest(unittest.TestCase):
         with open(os.path.join(self.tmp.name, 'Marks', 'Marks.md'), encoding='utf-8') as f:
             self.assertIn('- **1:05** — Cut this pause', f.read())
 
+    def save(self, n):
+        marks = [{'id': str(i), 't': i, 'text': '', 'audio': []} for i in range(n)]
+        return self.ask('POST', '/api/marks?file=other.mp4', json.dumps(marks))[0].status
+
+    def test_marks_are_copied_before_several_are_removed(self):
+        folder = os.path.join(self.tmp.name, 'Marks', 'backup')
+        self.assertEqual(self.save(5), 200); self.assertEqual(self.save(0), 200)
+        with open(os.path.join(folder, sorted(os.listdir(folder))[-1]), encoding='utf-8') as f:
+            self.assertEqual(len(json.load(f)['other.mp4']), 5)
+
+    def test_unreadable_marks_are_not_overwritten(self):
+        path = os.path.join(self.tmp.name, 'Marks', 'marks.json'); self.save(1)
+        with open(path, encoding='utf-8') as f: good = f.read()
+        try:
+            with open(path, 'w', encoding='utf-8') as f: f.write(good[:-5])
+            self.assertEqual(self.ask('GET', '/api/marks?file=other.mp4')[0].status, 500); self.assertEqual(self.save(2), 500)
+            with open(path, encoding='utf-8') as f: self.assertEqual(f.read(), good[:-5])
+        finally:
+            with open(path, 'w', encoding='utf-8') as f: f.write(good)
+
     def test_other_sites_and_folders_are_refused(self):
         self.assertEqual(self.ask('GET', '/api/files', headers={'Origin': 'https://example.com'})[0].status, 403)
         self.assertEqual(self.ask('GET', '/api/files', headers={'Host': 'example.com'})[0].status, 403)

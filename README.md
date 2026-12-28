@@ -47,6 +47,7 @@ The player creates a `Marks` folder next to your videos:
 - `Marks.md`: all marks by file and time, easy to read
 - `marks.json`: the same data for programs
 - `voice/`: the original voice recordings
+- `backup/`: earlier copies of `marks.json`, made every 10 minutes of work and before several marks are removed at once; the last 50 are kept
 
 ## Settings
 

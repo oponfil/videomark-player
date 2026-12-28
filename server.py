@@ -12,6 +12,7 @@ OLD = os.path.isdir(os.path.join(ROOT, 'Метки'))
 MARKS = os.path.join(ROOT, 'Метки' if OLD else 'Marks'); VOICE = os.path.join(MARKS, 'голос' if OLD else 'voice')
 os.makedirs(VOICE, exist_ok=True)
 DB = os.path.join(MARKS, 'метки.json' if OLD else 'marks.json'); MD = os.path.join(MARKS, 'Метки.md' if OLD else 'Marks.md')
+BACKUP = os.path.join(MARKS, 'backup')
 PORT = int(os.environ.get('VIDEOMARK_PORT', '8765'))
 LANG = os.environ.get('REVIEW_LANG') or None   # speech language, such as en or ru; detected automatically if empty
 MODEL = 'mlx-community/whisper-large-v3-turbo'
@@ -21,18 +22,36 @@ FFMPEG = shutil.which('ffmpeg') or next((p for p in (os.path.expanduser('~/.pixi
 lock = threading.Lock(); wlock = threading.Lock()
 
 def load():
-    try: return json.load(open(DB, encoding='utf-8'))
-    except Exception: return {}
+    """All marks. An unreadable file is an error, not an empty list: otherwise the next save would erase the marks."""
+    for n in range(5):
+        try:
+            with open(DB, encoding='utf-8') as f: return json.load(f)
+        except FileNotFoundError: return {}
+        except (OSError, ValueError):   # a cloud drive or an antivirus may hold the file for a moment
+            if n == 4: raise
+            time.sleep(0.1)
+def backup(lost):
+    """Copies the marks file before it is overwritten: every 10 minutes of work, and always when a save removes several marks."""
+    try:
+        if not os.path.exists(DB): return
+        os.makedirs(BACKUP, exist_ok=True)
+        old = sorted(f for f in os.listdir(BACKUP) if re.fullmatch(r'marks_[\d_-]+\.json', f))
+        if old and lost < 2 and time.time() - os.path.getmtime(os.path.join(BACKUP, old[-1])) < 600: return
+        shutil.copyfile(DB, os.path.join(BACKUP, time.strftime('marks_%Y-%m-%d_%H-%M-%S') + '-%03d.json' % (time.time() % 1 * 1000)))
+        for f in old[:-49]: os.remove(os.path.join(BACKUP, f))   # the last 50 copies stay
+    except OSError as e: print('The marks were not backed up:', e, flush=True)
 def fmt(t): return '%d:%02d' % (t // 60, t % 60)
 def save(db):
-    tmp = DB + '.tmp'; json.dump(db, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1); os.replace(tmp, DB)
+    tmp = DB + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f: json.dump(db, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, DB)
     out = ['# Video marks and comments', '']
     for f, ms in db.items():
         if not ms: continue
         out += ['## ' + f, '']
         out += ['- **%s** — %s' % (fmt(m['t']), (m.get('text') or '').strip() or '_no comment_') for m in sorted(ms, key=lambda m: m['t'])]
         out.append('')
-    open(MD, 'w', encoding='utf-8').write('\n'.join(out))
+    with open(MD, 'w', encoding='utf-8') as f: f.write('\n'.join(out))
 
 _fw = None
 def fw():
@@ -99,7 +118,11 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.local(): return self.js({'error': 'forbidden'}, 403)
         u = urlparse(self.path); q = parse_qs(u.query); p = unquote(u.path)
-        if p == '/api/marks': return self.js(load().get(q.get('file', [''])[0], []))
+        if p == '/api/marks':
+            try:
+                with lock: ms = load().get(q.get('file', [''])[0], [])
+            except (OSError, ValueError) as e: return self.js({'error': str(e)}, 500)
+            return self.js(ms)
         if p == '/api/files':
             fs = [f for f in os.listdir(ROOT) if f.lower().endswith(('.mp4', '.mov', '.webm')) and not f.startswith('.')]
             fs.sort(key=lambda f: -os.path.getmtime(os.path.join(ROOT, f))); return self.js(fs)
@@ -131,7 +154,9 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path); q = parse_qs(u.query); p = u.path; f = os.path.basename(q.get('file', [''])[0])
         if p == '/api/marks':
             ms = json.loads(self.body() or b'[]')
-            with lock: db = load(); db[f] = ms; save(db)
+            try:
+                with lock: db = load(); backup(len(db.get(f, [])) - len(ms)); db[f] = ms; save(db)
+            except (OSError, ValueError) as e: return self.js({'error': str(e)}, 500)
             return self.js({'ok': True})
         if p == '/api/voice':
             data = self.body(); mid = re.sub(r'\W', '', q.get('id', ['x'])[0]); t = float(q.get('t', ['0'])[0])
