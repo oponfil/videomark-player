@@ -20,6 +20,7 @@ video{flex:1;min-height:0;width:100%;background:#000;cursor:pointer}
 #bar input::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff}
 #tc{font:600 30px ui-monospace,Menlo,Consolas,monospace;color:#5ad7ff;min-width:150px}
 button,select,label.b{background:#17243a;color:#dbe7f5;border:1px solid #2c4162;border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer}
+#rate{margin-left:4px;font-weight:600}
 #lang{margin-left:auto;font-weight:600}
 #help{padding:6px 14px 8px;color:#8fa6c2;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 kbd{background:#17243a;border:1px solid #2c4162;border-radius:4px;padding:1px 6px;color:#dbe7f5}
@@ -63,7 +64,7 @@ textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;backgroun
     <span id="tc">0:00.0</span>
     <select id="sel"></select>
     <label class="b"><span data-t>Open another file</span><input id="file" type="file" accept="video/*" hidden></label>
-    <span><span data-t>speed</span> <b id="rate">1×</b></span>
+    <label><span data-t>speed</span> <select id="rate"></select></label>
     <button id="lang"></button>
   </div>
   <div id="stage">
@@ -77,7 +78,7 @@ textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;backgroun
       <button id="full" title="Full screen (F)"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
     </div>
   </div>
-  <div id="help" data-t><kbd>←</kbd> <kbd>→</kbd> 3 seconds · <kbd>Shift</kbd>+arrows 15 seconds · <kbd>Space</kbd> pause · <kbd>↑</kbd> <kbd>↓</kbd> speed · <kbd>F</kbd> full screen · <kbd>C</kbd> copy the time · <kbd>M</kbd> add a mark</div>
+  <div id="help" data-t><kbd>←</kbd> <kbd>→</kbd> 3 seconds · <kbd>Shift</kbd>+arrows 15 seconds · <kbd>Space</kbd> pause · <kbd>F</kbd> full screen · <kbd>C</kbd> copy the time · <kbd>M</kbd> add a mark</div>
 </div>
 <div id="side">
   <div id="grip"></div>
@@ -99,7 +100,7 @@ const RU={
   'The page is open as a file: marks stay in this browser and voice is not recorded. Start the player with start.command (macOS) or start.cmd (Windows) to use everything.':'Страница открыта как файл: метки остаются в этом браузере, голос не записывается. Чтобы работало всё, запустите плеер через start.command (macOS) или start.cmd (Windows).',
   'Open another file':'Открыть другой файл',
   'speed':'скорость',
-  '<kbd>←</kbd> <kbd>→</kbd> 3 seconds · <kbd>Shift</kbd>+arrows 15 seconds · <kbd>Space</kbd> pause · <kbd>↑</kbd> <kbd>↓</kbd> speed · <kbd>F</kbd> full screen · <kbd>C</kbd> copy the time · <kbd>M</kbd> add a mark':'<kbd>←</kbd> <kbd>→</kbd> 3 секунды · <kbd>Shift</kbd>+стрелки 15 секунд · <kbd>Пробел</kbd> пауза · <kbd>↑</kbd> <kbd>↓</kbd> скорость · <kbd>F</kbd> весь экран · <kbd>C</kbd> скопировать время · <kbd>M</kbd> поставить метку',
+  '<kbd>←</kbd> <kbd>→</kbd> 3 seconds · <kbd>Shift</kbd>+arrows 15 seconds · <kbd>Space</kbd> pause · <kbd>F</kbd> full screen · <kbd>C</kbd> copy the time · <kbd>M</kbd> add a mark':'<kbd>←</kbd> <kbd>→</kbd> 3 секунды · <kbd>Shift</kbd>+стрелки 15 секунд · <kbd>Пробел</kbd> пауза · <kbd>F</kbd> весь экран · <kbd>C</kbd> скопировать время · <kbd>M</kbd> поставить метку',
   'Marks':'Метки',
   'Drag to change the width, double-click to reset':'Потяните, чтобы изменить ширину, двойной щелчок вернёт обычную',
   '+ Mark and voice at ':'+ Метка и голос на ',
@@ -175,9 +176,10 @@ $('play').onclick=()=>{playPause();$('play').blur()};
 $('mute').onclick=()=>{if(v.muted||!v.volume){v.muted=false;if(!v.volume)v.volume=1}else v.muted=true;$('mute').blur()};
 $('full').onclick=()=>{fullScr();$('full').blur()};
 showVol();
-const rates=[0.5,0.75,1,1.05,1.1,1.15,1.25,1.5,1.75,2,2.5,3];let ri=2;
-v.addEventListener('loadedmetadata',()=>{ri=rates.indexOf(parseFloat(LS.getItem('rate')||1));if(ri<0)ri=2;setRate(0)});
-function setRate(d){ri=Math.max(0,Math.min(rates.length-1,ri+d));v.playbackRate=rates[ri];LS.setItem('rate',rates[ri]);document.getElementById('rate').textContent=rates[ri]+'×'}
+const rates=[0.5,0.75,1,1.05,1.1,1.15,1.25,1.5,1.75,2,2.5,3],rate=document.getElementById('rate');
+rates.forEach(x=>rate.add(new Option(x+'×',x)));rate.value=rates.find(x=>x===parseFloat(LS.getItem('rate')))||1;
+v.addEventListener('loadedmetadata',()=>{v.playbackRate=+rate.value});
+rate.onchange=()=>{v.playbackRate=+rate.value;LS.setItem('rate',rate.value);rate.blur()};
 function copy(){navigator.clipboard&&navigator.clipboard.writeText(fmt(v.currentTime))}
 
 // ---------- marks: {id, t (seconds), text, audio:[files]} ----------
@@ -348,8 +350,7 @@ addEventListener('keydown',e=>{
   if(k==='ArrowLeft'){v.currentTime=Math.max(0,v.currentTime-s)}
   else if(k==='ArrowRight'){v.currentTime+=s}
   else if(k==='Space'){playPause()}
-  else if(k==='ArrowUp'){setRate(1)}
-  else if(k==='ArrowDown'){setRate(-1)}
+  else if(k==='ArrowUp'||k==='ArrowDown'){}   // nothing: otherwise they would change a list that still has the focus
   else if(k==='KeyM'&&!e.ctrlKey){addMark()}
   else if(k==='KeyC'&&!e.ctrlKey){copy()}
   else if(k==='KeyF'){fullScr()}

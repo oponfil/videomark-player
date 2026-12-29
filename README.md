@@ -27,10 +27,11 @@ The list shows `.mp4`, `.mov` and `.webm` files from that folder, newest first.
 | --- | --- |
 | `←` `→` | 3 seconds back or forward, 15 with `Shift` |
 | `Space` | Play or pause |
-| `↑` `↓` | Speed, from 0.5× to 3× |
 | `M` | Add a mark |
 | `C` | Copy the current time |
 | `F` | Full screen |
+
+Choose the playback speed, from 0.5× to 3×, in the list above the video.
 
 The **+ Mark and voice** button adds a mark and starts recording. Click it again to stop, and the text appears in the mark.
 
