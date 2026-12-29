@@ -1,8 +1,18 @@
 """Server tests. Run from the repository root: python -m unittest discover tests"""
-import http.client, json, os, socket, subprocess, sys, tempfile, time, unittest
+import http.client, json, os, shutil, socket, subprocess, sys, tempfile, time, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLIP = bytes(range(256)) * 8
+# Stands in for hear.py: the GPU process breaks off in the middle of the work, the CPU one answers.
+HEAR = """
+import json, sys
+cpu = sys.argv[1] == 'cpu'; say = lambda **k: print(json.dumps(k), flush=True)
+say(ready='cpu' if cpu else 'cuda')
+for line in sys.stdin:
+    say(seconds=1)
+    if not cpu: sys.exit(1)
+    say(text='heard on the CPU')
+"""
 
 
 class ServerTest(unittest.TestCase):
@@ -11,8 +21,11 @@ class ServerTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         with open(os.path.join(cls.tmp.name, 'clip.mp4'), 'wb') as f: f.write(CLIP)
         with socket.socket() as s: s.bind(('127.0.0.1', 0)); cls.port = s.getsockname()[1]
+        app = os.path.join(cls.tmp.name, 'app'); os.mkdir(app)
+        for f in ('server.py', 'player.html'): shutil.copy(os.path.join(ROOT, f), app)
+        with open(os.path.join(app, 'hear.py'), 'w') as f: f.write(HEAR)
         env = dict(os.environ, VIDEOMARK_PORT=str(cls.port), PYTHONUTF8='1')
-        cls.proc = subprocess.Popen([sys.executable, os.path.join(ROOT, 'server.py'), cls.tmp.name], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cls.proc = subprocess.Popen([sys.executable, os.path.join(app, 'server.py'), cls.tmp.name], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(100):
             try: socket.create_connection(('127.0.0.1', cls.port), 1).close(); return
             except OSError: time.sleep(0.1)
@@ -74,6 +87,12 @@ class ServerTest(unittest.TestCase):
             with open(path, 'w', encoding='utf-8') as f: f.write('{')
             self.assertEqual(self.ask('GET', '/api/edits?file=clip.mp4')[0].status, 500)
         finally: os.remove(path)
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows only')
+    def test_the_cpu_transcribes_when_the_gpu_fails(self):
+        for _ in range(2):
+            r, data = self.ask('POST', '/api/voice?file=clip.mp4&id=a&t=1', b'sound', {'Content-Type': 'audio/webm'})
+            self.assertEqual(r.status, 200); self.assertEqual(json.loads(data)['text'], 'heard on the CPU')
 
     def test_other_sites_and_folders_are_refused(self):
         self.assertEqual(self.ask('GET', '/api/files', headers={'Origin': 'https://example.com'})[0].status, 403)

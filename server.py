@@ -1,7 +1,7 @@
 # VideoMark Player server: serves the page and the videos, stores marks next to the videos,
 # and transcribes voice comments on this computer with Whisper. Nothing is sent to the internet.
 # Usage: python server.py <folder with videos>
-import json, os, re, subprocess, sys, threading, time, mimetypes, shutil
+import json, os, queue, re, subprocess, sys, threading, time, mimetypes, shutil
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 
@@ -54,35 +54,47 @@ def save(db):
         out.append('')
     with open(MD, 'w', encoding='utf-8') as f: f.write('\n'.join(out))
 
-_fw = None
-def fw():
-    """faster-whisper on an NVIDIA GPU, or on the CPU without one."""
-    global _fw
-    if _fw is None:
-        import glob, site
-        for r in site.getsitepackages() + [site.getusersitepackages()]:
-            for d in glob.glob(os.path.join(r, 'nvidia', '*', 'bin')): os.environ['PATH'] = d + os.pathsep + os.environ['PATH']
-        import numpy as np
-        from faster_whisper import WhisperModel
-        name = os.environ.get('WHISPER_MODEL', 'large-v3-turbo')
-        for dev, ct in (('cuda', 'int8_float16'), ('cpu', 'int8')):
+class Hearing:
+    """Whisper on Windows: hear.py in a process of its own. Every wait has a limit, because the GPU may stop answering for good."""
+    def __init__(self, want):
+        self.want = want; self.dev = None; self.said = queue.Queue()
+        self.p = subprocess.Popen([sys.executable, '-B', os.path.join(APP, 'hear.py'), want], stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding='utf-8', env=dict(os.environ, FFMPEG=FFMPEG))
+        threading.Thread(target=self.read, daemon=True).start()
+    def read(self):
+        for line in self.p.stdout: self.said.put(json.loads(line))
+        self.said.put({'error': 'speech recognition has stopped, see the player window'})
+    def wait(self, key, limit):
+        try: a = self.said.get(timeout=limit)
+        except queue.Empty: raise RuntimeError('no answer in %d seconds' % limit)
+        if key not in a: raise RuntimeError(a.get('error', 'unexpected answer'))
+        return a[key]
+    def start(self, limit=None):
+        self.dev = self.wait('ready', limit); print('Whisper is ready:', self.dev, flush=True)
+    def text(self, path):
+        self.p.stdin.write(path + '\n'); self.p.stdin.flush(); n = self.wait('seconds', 30)
+        return self.wait('text', 15 + n / 4 if self.dev == 'cuda' else 60 + n * 5)
+    def close(self): self.p.kill(); self.p.wait()
+
+_ear = None; _rest = 0   # the running recognition; until this time the GPU is left alone
+def listen(path):
+    """Tries the GPU first. When it fails or does not answer, the CPU does the work, and the GPU gets another chance in 10 minutes."""
+    global _ear, _rest
+    with wlock:
+        for want in ('auto', 'cpu') if time.time() >= _rest else ('cpu',):
             try:
-                m = WhisperModel(name, device=dev, compute_type=ct)
-                list(m.transcribe(np.zeros(16000, dtype=np.float32), language=LANG or 'en')[0])
-                _fw = m; print('Whisper:', name, dev, flush=True); break
-            except Exception as e: print('Whisper', dev, 'did not start:', e, flush=True)
-        else: raise RuntimeError('faster-whisper did not start')
-    return _fw
+                if _ear is None or _ear.p.poll() is not None or _ear.want != want:
+                    if _ear: _ear.close()
+                    _ear = Hearing(want); _ear.start(90)
+                return _ear.text(path)
+            except (OSError, RuntimeError) as e:
+                dev = _ear.dev if _ear else None; print('Whisper', dev or want, 'failed:', e, flush=True)
+                if _ear: _ear.close(); _ear = None
+                if want == 'cpu' or dev == 'cpu': raise
+                _rest = time.time() + 600
 
 def transcribe(path):
     if sys.platform == 'win32':
-        import numpy as np
-        pcm = subprocess.run([FFMPEG, '-loglevel', 'error', '-i', path, '-ar', '16000', '-ac', '1', '-f', 's16le', '-'], check=True, capture_output=True).stdout
-        audio = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768
-        with wlock:
-            segs = [g for g in fw().transcribe(audio, language=LANG, initial_prompt=PROMPT, condition_on_previous_text=False)[0]
-                    if g.no_speech_prob < 0.6 and not NOISE.search(g.text)]
-        return ' '.join(g.text.strip() for g in segs).strip()
+        return listen(path)
     import mlx_whisper
     wav = path + '.wav'
     subprocess.run([FFMPEG, '-y', '-loglevel', 'error', '-i', path, '-ar', '16000', '-ac', '1', wav], check=True)
@@ -96,10 +108,11 @@ def transcribe(path):
         except OSError: pass
 
 def warm():
+    global _ear
     try:
         if sys.platform == 'win32':
-            with wlock: fw()
-            print('Whisper is ready', flush=True); return
+            with wlock: _ear = Hearing('auto'); _ear.start()   # no limit: the first start downloads the model
+            return
         import mlx_whisper, numpy as np
         with wlock: mlx_whisper.transcribe(np.zeros(16000, dtype=np.float32), path_or_hf_repo=MODEL, language=LANG or 'en')
         print('Whisper is ready', flush=True)

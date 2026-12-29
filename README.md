@@ -9,7 +9,7 @@ A local player for reviewing video drafts. Put a mark at the right second and sa
 - Python 3.9 or newer and [ffmpeg](https://ffmpeg.org/) in `PATH`.
 - For voice comments, a Whisper package:
   - macOS on Apple Silicon: `uv tool install mlx-whisper`
-  - Windows: `pip install faster-whisper`. An NVIDIA GPU makes it faster; without one it runs on the CPU.
+  - Windows: `pip install faster-whisper`. An NVIDIA GPU makes it faster; without one, or when it does not answer, transcription runs on the CPU.
 
 Without Whisper the player still works: you can type comments, and voice recordings are saved without text. The Whisper model is downloaded from the internet on first use. After that, nothing leaves your computer.
 
@@ -84,6 +84,7 @@ The server listens only on this computer and rejects requests from other website
 
 - `player.html`: the page
 - `server.py`: the server and transcription
+- `hear.py`: speech recognition on Windows, started by the server
 - `start.command`, `start.cmd`: launchers for macOS and Windows
 - `tests/`: server tests, run with `python -m unittest discover tests`
 
