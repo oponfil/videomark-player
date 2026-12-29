@@ -275,7 +275,7 @@ function showM(){
     const row=document.createElement('div');row.className='row';
     const t=document.createElement('span');t.className='time';t.textContent=fmt(m.t);say(t,'title','Go to this time');t.onclick=()=>{v.currentTime=m.t};
     const mic=document.createElement('button');mic.className='mic';mic.innerHTML=rec&&rec.id===m.id?ICON.stop:ICON.mic;say(mic,'title','Dictate a comment for this mark');mic.onclick=()=>{toggleRec(m.id);mic.blur()};
-    const x=document.createElement('button');x.className='del';x.innerHTML=ICON.del;say(x,'title','Remove the mark');x.onclick=()=>{M=M.filter(q=>q!==m);saveM(true);showM()};
+    const x=document.createElement('button');x.className='del';x.innerHTML=ICON.del;say(x,'title','Remove the mark');x.onclick=()=>{M=M.filter(q=>q!==m);if(rec&&rec.id===m.id){const r=rec;rec=null;r.mr.stop()}saveM(true);showM()};   // removing a mark also stops its recording, which is thrown away
     const on=rec&&rec.id===m.id;const st=document.createElement(on?'canvas':'div');st.className=on?'wave':'st';
     const ta=document.createElement('textarea');ta.rows=1;ta.value=m.text||'';say(ta,'placeholder','What to fix here, by voice or text');ta.oninput=()=>{m.text=ta.value;const y=box.scrollTop;fit(ta);box.scrollTop=y;saveM()};
     const now=document.createElement('button');now.className='now';now.innerHTML=ICON.now;say(now,'title','Insert the current time into the text');
