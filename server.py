@@ -13,6 +13,7 @@ MARKS = os.path.join(ROOT, 'Метки' if OLD else 'Marks'); VOICE = os.path.jo
 os.makedirs(VOICE, exist_ok=True)
 DB = os.path.join(MARKS, 'метки.json' if OLD else 'marks.json'); MD = os.path.join(MARKS, 'Метки.md' if OLD else 'Marks.md')
 BACKUP = os.path.join(MARKS, 'backup')
+EDITS = os.path.join(MARKS, 'edits.json')   # written by the editor or an AI assistant, the player only reads it
 PORT = int(os.environ.get('VIDEOMARK_PORT', '8765'))
 LANG = os.environ.get('REVIEW_LANG') or None   # speech language, such as en or ru; detected automatically if empty
 MODEL = 'mlx-community/whisper-large-v3-turbo'
@@ -123,6 +124,12 @@ class H(BaseHTTPRequestHandler):
                 with lock: ms = load().get(q.get('file', [''])[0], [])
             except (OSError, ValueError) as e: return self.js({'error': str(e)}, 500)
             return self.js(ms)
+        if p == '/api/edits':
+            try:
+                with open(EDITS, encoding='utf-8') as f: es = json.load(f).get(q.get('file', [''])[0], [])
+            except FileNotFoundError: es = []
+            except (OSError, ValueError) as e: return self.js({'error': str(e)}, 500)
+            return self.js(es)
         if p == '/api/files':
             fs = [f for f in os.listdir(ROOT) if f.lower().endswith(('.mp4', '.mov', '.webm')) and not f.startswith('.')]
             fs.sort(key=lambda f: -os.path.getmtime(os.path.join(ROOT, f))); return self.js(fs)

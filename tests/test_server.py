@@ -64,6 +64,17 @@ class ServerTest(unittest.TestCase):
         finally:
             with open(path, 'w', encoding='utf-8') as f: f.write(good)
 
+    def test_edits_are_read_for_their_own_file(self):
+        self.assertEqual(json.loads(self.ask('GET', '/api/edits?file=clip.mp4')[1]), [])
+        edits = [{'t': 12.5, 'text': 'The pause is cut'}]; path = os.path.join(self.tmp.name, 'Marks', 'edits.json')
+        try:
+            with open(path, 'w', encoding='utf-8') as f: json.dump({'clip.mp4': edits}, f)
+            self.assertEqual(json.loads(self.ask('GET', '/api/edits?file=clip.mp4')[1]), edits)
+            self.assertEqual(json.loads(self.ask('GET', '/api/edits?file=other.mp4')[1]), [])
+            with open(path, 'w', encoding='utf-8') as f: f.write('{')
+            self.assertEqual(self.ask('GET', '/api/edits?file=clip.mp4')[0].status, 500)
+        finally: os.remove(path)
+
     def test_other_sites_and_folders_are_refused(self):
         self.assertEqual(self.ask('GET', '/api/files', headers={'Origin': 'https://example.com'})[0].status, 403)
         self.assertEqual(self.ask('GET', '/api/files', headers={'Host': 'example.com'})[0].status, 403)

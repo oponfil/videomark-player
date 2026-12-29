@@ -37,7 +37,7 @@ The **+ Mark and voice** button adds a mark and starts recording. Click it again
 
 The clock button on a mark inserts the current time into its text, for example to show where a cut ends.
 
-Drag the left edge of the marks panel to make it wider or narrower. The width is remembered, and a double-click on the edge resets it.
+Drag the left edge of the marks panel to make it wider or narrower. The width is remembered, and a double-click on the edge resets it. The arrow at the top folds the panel to a narrow strip.
 
 The interface is in English. The **RU** button in the top right corner of the player switches it to Russian, **EN** switches it back, and the choice is remembered.
 
@@ -49,6 +49,23 @@ The player creates a `Marks` folder next to your videos:
 - `marks.json`: the same data for programs
 - `voice/`: the original voice recordings
 - `backup/`: earlier copies of `marks.json`, made every 10 minutes of work and before several marks are removed at once; the last 50 are kept
+
+## Check the edits
+
+When a new version is ready, the editor or an AI assistant can list what was changed in `Marks/edits.json`, by video file name. `t` is the time in seconds in the new version:
+
+```json
+{
+  "draft_v2.mp4": [
+    {"t": 65.2, "text": "The pause is cut"},
+    {"t": 140, "text": "The caption stays 2 seconds longer"}
+  ]
+}
+```
+
+A **Check the edits** panel then appears on the left. Click an edit to watch it, starting 2 seconds earlier. The edits are also shown on the timeline, where the one that is playing now is highlighted; hold the mouse over one to see what was changed. Press the check button on an edit when it is fine: it leaves the timeline. If something is still wrong, add a mark as usual.
+
+The player only reads this file. Refresh the page after changing it.
 
 ## Settings
 
