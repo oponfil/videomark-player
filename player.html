@@ -114,7 +114,7 @@ textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;backgroun
       <button id="full" title="Full screen (F)"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
     </div>
   </div>
-  <div id="help" data-t><kbd>←</kbd> <kbd>→</kbd> 3 seconds · <kbd>Shift</kbd>+arrows 15 seconds · <kbd>Space</kbd> pause · <kbd>F</kbd> full screen · <kbd>C</kbd> copy the time · <kbd>M</kbd> add a mark</div>
+  <div id="help" data-t><kbd>←</kbd> <kbd>→</kbd> 3 seconds, 15 with <kbd>Shift</kbd> · mouse wheel 1 second · <kbd>Space</kbd> pause · <kbd>F</kbd> full screen · <kbd>C</kbd> copy the time · <kbd>M</kbd> add a mark</div>
 </div>
 <div id="side">
   <div id="grip"></div>
@@ -136,7 +136,7 @@ const RU={
   'The page is open as a file: marks stay in this browser and voice is not recorded. Start the player with start.command (macOS) or start.cmd (Windows) to use everything.':'Страница открыта как файл: метки остаются в этом браузере, голос не записывается. Чтобы работало всё, запустите плеер через start.command (macOS) или start.cmd (Windows).',
   'Open another file':'Открыть другой файл',
   'speed':'скорость',
-  '<kbd>←</kbd> <kbd>→</kbd> 3 seconds · <kbd>Shift</kbd>+arrows 15 seconds · <kbd>Space</kbd> pause · <kbd>F</kbd> full screen · <kbd>C</kbd> copy the time · <kbd>M</kbd> add a mark':'<kbd>←</kbd> <kbd>→</kbd> 3 секунды · <kbd>Shift</kbd>+стрелки 15 секунд · <kbd>Пробел</kbd> пауза · <kbd>F</kbd> весь экран · <kbd>C</kbd> скопировать время · <kbd>M</kbd> поставить метку',
+  '<kbd>←</kbd> <kbd>→</kbd> 3 seconds, 15 with <kbd>Shift</kbd> · mouse wheel 1 second · <kbd>Space</kbd> pause · <kbd>F</kbd> full screen · <kbd>C</kbd> copy the time · <kbd>M</kbd> add a mark':'<kbd>←</kbd> <kbd>→</kbd> 3 секунды, с <kbd>Shift</kbd> 15 · колёсико мыши 1 секунда · <kbd>Пробел</kbd> пауза · <kbd>F</kbd> весь экран · <kbd>C</kbd> скопировать время · <kbd>M</kbd> поставить метку',
   'Marks':'Метки',
   'Check the edits':'Проверить правки',
   'Hide the edits':'Свернуть правки',
@@ -215,6 +215,16 @@ vol.addEventListener('input',()=>{v.muted=false;v.volume=+vol.value});
 vol.addEventListener('change',()=>vol.blur());
 v.addEventListener('volumechange',showVol);
 for(const e of ['play','pause','emptied'])v.addEventListener(e,()=>icon($('play'),!v.paused));
+// The mouse wheel over the video or the bar moves through the video: down goes forward, up goes back, one notch is 1 second, 15 with Shift.
+const jump=s=>{if(isFinite(v.duration))v.currentTime=Math.min(v.duration,Math.max(0,v.currentTime+s))};
+let turn=0,turnT=0;
+stage.addEventListener('wheel',e=>{
+  if(e.ctrlKey)return;e.preventDefault();if(drag)return;   // Ctrl and the wheel change the page zoom
+  const x=-(e.wheelDeltaY||e.wheelDeltaX||0);              // 120 for a notch on any screen scale; with Shift the browser turns the wheel sideways
+  if(x*turn<0||e.timeStamp-turnT>500)turn=0;
+  turn+=x;turnT=e.timeStamp;const n=Math.trunc(turn/120);turn-=n*120;   // a touchpad sends many small parts of a notch
+  if(n)jump(n*(e.shiftKey?15:1));
+},{passive:false});
 v.addEventListener('click',playPause);v.addEventListener('dblclick',fullScr);
 $('play').onclick=()=>{playPause();$('play').blur()};
 $('mute').onclick=()=>{if(v.muted||!v.volume){v.muted=false;if(!v.volume)v.volume=1}else v.muted=true;$('mute').blur()};
@@ -452,8 +462,8 @@ addEventListener('keydown',e=>{
   if(inText){if(k==='Escape'){e.target.blur();e.preventDefault()}return}
   if(e.metaKey||e.altKey)return;
   let s=e.shiftKey?15:3;
-  if(k==='ArrowLeft'){v.currentTime=Math.max(0,v.currentTime-s)}
-  else if(k==='ArrowRight'){v.currentTime+=s}
+  if(k==='ArrowLeft'){jump(-s)}
+  else if(k==='ArrowRight'){jump(s)}
   else if(k==='Space'){playPause()}
   else if(k==='ArrowUp'||k==='ArrowDown'){}   // nothing: otherwise they would change a list that still has the focus
   else if(k==='KeyM'&&!e.ctrlKey){addMark()}

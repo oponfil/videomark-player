@@ -23,9 +23,10 @@ The list shows `.mp4`, `.mov` and `.webm` files from that folder, newest first.
 
 ## Controls
 
-| Key | Action |
+| Key or mouse | Action |
 | --- | --- |
 | `←` `→` | 3 seconds back or forward, 15 with `Shift` |
+| Mouse wheel over the video or the timeline | 1 second back (up) or forward (down), 15 with `Shift` |
 | `Space` | Play or pause |
 | `M` | Add a mark |
 | `C` | Copy the current time |
