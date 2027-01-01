@@ -64,7 +64,7 @@ When a new version is ready, the editor or an AI assistant can list what was cha
 }
 ```
 
-A **Check the edits** panel then appears on the left. Click an edit to watch it, starting 2 seconds earlier. The edits are also shown on the timeline, where the one that is playing now is highlighted; hold the mouse over one to see what was changed. Press the check button on an edit when it is fine: it leaves the timeline. If something is still wrong, add a mark as usual.
+The **Check the edits** panel on the left then shows them; without edits it stays folded. Click an edit to watch it, starting 2 seconds earlier. The edits are also shown on the timeline, where the one that is playing now is highlighted; hold the mouse over one to see what was changed. Press the check button on an edit when it is fine: it leaves the timeline. If something is still wrong, add a mark as usual.
 
 The player only reads this file. Refresh the page after changing it.
 

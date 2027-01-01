@@ -60,7 +60,7 @@ kbd{background:#17243a;border:1px solid #2c4162;border-radius:4px;padding:1px 6p
 #add:hover{background:#1d2c47}
 #add.on{color:#fff;background:#b3261e;border:1px solid #ff6b5e}
 #oops{background:#3a2410;color:#ffcf99;padding:8px 12px;font-size:13px;line-height:1.4}
-#empty{color:#8fa6c2;font-size:14px;line-height:1.5}
+#empty,.none{color:#8fa6c2;font-size:14px;line-height:1.5}
 [hidden]{display:none!important}
 .edit{flex:none;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;background:#141f33;border:1px solid #2c4162;border-radius:8px;padding:8px 10px;cursor:pointer;line-height:1.4}
 .edit:hover{background:#1d2c47}
@@ -90,7 +90,7 @@ textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;backgroun
 .st.err{color:#ff8a7a}
 #warn{display:none;background:#3a2410;color:#ffcf99;padding:8px 14px;font-size:14px}
 </style></head><body>
-<div id="left" hidden>
+<div id="left" class="min">
   <div id="lefthead"><button id="fold" class="fold"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b data-t>Check the edits</b></div>
   <div id="edits"></div>
 </div>
@@ -140,6 +140,7 @@ const RU={
   'Marks':'Метки',
   'Check the edits':'Проверить правки',
   'Hide the edits':'Свернуть правки',
+  'There is nothing to check in this video.':'В этом ролике нечего проверять.',
   'Show the edits':'Показать правки',
   'Watch this edit, starting 2 seconds earlier':'Посмотреть правку, начиная на 2 секунды раньше',
   'Mark as checked and take off the timeline':'Отметить как проверенную и убрать с полосы времени',
@@ -398,12 +399,13 @@ function wave(stream,mr){
 // ---------- edits: what was changed in this version, {t (seconds), text}. They come from Marks/edits.json, the player only shows them ----------
 const LEAD=2,ebox=$('edits'),left=$('left');let E=[];
 const checked=f=>{try{return JSON.parse(LS.getItem('checked:'+f))||[]}catch(e){return[]}};
-// The panel is on the left, only for videos that have edits. Folded, it leaves a narrow strip, and the timeline shows no edits.
+// The panel is on the left. Folded, it leaves a narrow strip, and the timeline shows no edits. Without edits it starts folded.
+let bare=true;   // the panel is folded while there are no edits; opening it then is not remembered
 function fold(){
-  const min=LS.getItem('fold')==='1';left.hidden=!E.length;left.className=min?'min':'';$('ticks').hidden=min||!E.length;
+  const min=E.length?LS.getItem('fold')==='1':bare;left.className=min?'min':'';$('ticks').hidden=min||!E.length;
   say($('fold'),'title',min?'Show the edits':'Hide the edits');document.body.style.setProperty('--l',left.offsetWidth+'px');
 }
-left.onclick=e=>{const min=left.className==='min';if(!min&&!$('fold').contains(e.target))return;LS.setItem('fold',min?'0':'1');fold();$('fold').blur()};
+left.onclick=e=>{const min=left.className==='min';if(!min&&!$('fold').contains(e.target))return;if(E.length)LS.setItem('fold',min?'0':'1');else bare=!min;fold();$('fold').blur()};
 // The marks fold the same way. They open again when a mark is added, and do not fold while a voice is being recorded.
 function foldM(min){
   if(min!==undefined)LS.setItem('foldM',min?'1':'0');min=LS.getItem('foldM')==='1';
@@ -412,13 +414,14 @@ function foldM(min){
 side.addEventListener('click',e=>{const min=side.className==='min';if(!min&&!$('foldM').contains(e.target)||rec)return;foldM(!min);$('foldM').blur()});
 foldM();
 async function loadE(){
-  const f=sel.value;E=[];showE();fold();if(!API)return;
+  const f=sel.value;E=[];bare=true;showE();if(!API)return fold();
   let es=[];try{const r=await fetch('/api/edits?file='+encodeURIComponent(f));if(r.ok)es=await r.json()}catch(e){}
   if(sel.value!==f)return;
   E=es.sort((a,b)=>a.t-b.t);showE();fold();
 }
 function showE(){
   tipOff();const f=sel.value,bar=$('ticks');ebox.innerHTML='';bar.innerHTML='';
+  if(!E.length){const none=document.createElement('div');none.className='none';say(none,'html','There is nothing to check in this video.');ebox.appendChild(none)}
   E.forEach(x=>{
     const c=document.createElement('div');c.className='edit';say(c,'title','Watch this edit, starting 2 seconds earlier');
     const at=document.createElement('span');at.className='at';at.textContent=fmt(x.t);
